@@ -110,4 +110,32 @@ ldc_set_location -site {J15} [get_ports {led[7]}]
 | **1. Synthesis** | `yosys` | `blinky.v` -> `blinky.json` | Translates behavioral Verilog (`always`, `+`) into concrete logic primitives (LUT4s, CCU2 carry chains, and Flip-Flops). |
 | **2. Place & Route** | `nextpnr-nexus` | `blinky.json` + `versa.pdc` -> `blinky.fasm` | Assigns each logic cell to a specific physical coordinate on the `LFD2NX-40` die and routes wires between them while checking clock timing. |
 | **3. Bitstream Pack** | `prjoxide` | `blinky.fasm` -> `blinky.bit` | Converts human-readable switch/routing configuration (`FASM`) into the binary configuration bitstream format Lattice chips expect. |
-| **4. Upload** | `openFPGALoader` | `blinky.bit` -> FPGA SRAM/Flash | Streams the binary bitstream over USB (FT2232H JTAG) into the FPGA's configuration memory. |
+| **4. Push / Upload** | `openFPGALoader` | `blinky.bit` -> FPGA SRAM/Flash | Streams the binary bitstream over USB (FT2232H JTAG) into the FPGA's configuration memory. |
+
+---
+
+## 5. How to Build and Push to the Board
+
+Whenever you edit `blinky.v` or `versa.pdc`, run these commands inside your project directory (`~/Desktop/FPGA_Class/ledblink`):
+
+```bash
+# 1. Load the OSS CAD Suite compiler tools into your terminal session
+source ~/fpga-tools/oss-cad-suite/environment
+
+# 2. Synthesize Verilog -> JSON netlist
+yosys -p "synth_nexus -top blinky -json blinky.json" blinky.v
+
+# 3. Place & Route onto the LFD2NX-40 chip -> FASM
+nextpnr-nexus --device LFD2NX-40-8BG256C --json blinky.json --pdc versa.pdc --fasm blinky.fasm
+
+# 4. Pack FASM -> Lattice Bitstream (.bit)
+prjoxide pack blinky.fasm blinky.bit
+
+# 5. Push to the Certus-NX Versa board (SRAM — fast, volatile)
+openFPGALoader -b certusnx_versa_evn blinky.bit
+```
+
+> **Optional — Persistent Flash:** To save your design so it boots automatically even after unplugging power, add `-f`:
+> ```bash
+> openFPGALoader -b certusnx_versa_evn -f blinky.bit
+> ```
